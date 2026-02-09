@@ -5,13 +5,17 @@ import Foundation
 class Task {
     
     var title: String
-    var date: Date
+    var dueDate: Date
     var completed: Bool
     
-    init(title: String, date: Date) {
+    init(
+        title: String,
+        dueDate: Date,
+        completed: Bool = false
+    ) {
         self.title = title
-        self.date = date
-        self.completed = false
+        self.dueDate = dueDate
+        self.completed = completed
     }
 }
 

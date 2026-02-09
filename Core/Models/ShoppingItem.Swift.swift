@@ -1,15 +1,15 @@
 import SwiftData
-import Foundation
 
 @Model
 class ShoppingItem {
     
     var name: String
-    var bought: Bool
+    var completed: Bool
     
-    init(name: String) {
+    init(name: String, completed: Bool = false) {
         self.name = name
-        self.bought = false
+        self.completed = completed
     }
 }
+
 

@@ -6,103 +6,148 @@ struct MedicineView: View {
     @Environment(\.modelContext)
     private var context
     
-    @Query
-    private var meds: [Medicine]
+    @Query(sort: \Medicine.time)
+    private var medicines: [Medicine]
+    
+    @State private var showAdd = false
     
     @State private var name = ""
+    @State private var dosage = ""
     @State private var time = Date()
     
     var body: some View {
         
-        ZStack {
+        NavigationStack {
             
-            OrbitTheme.background
-                .ignoresSafeArea()
-            
-            ScrollView {
+            List {
                 
-                VStack(spacing: 20) {
+                if medicines.isEmpty {
                     
-                    addCard
-                    list
+                    Text("No medicines added yet")
+                        .foregroundColor(.gray)
                 }
-                .padding()
+                
+                ForEach(medicines) { med in
+                    
+                    HStack {
+                        
+                        Button {
+                            
+                            med.taken.toggle()
+                            try? context.save()
+                            
+                        } label: {
+                            
+                            Image(systemName: med.taken
+                                  ? "checkmark.circle.fill"
+                                  : "circle")
+                            .foregroundColor(.blue)
+                        }
+                        
+                        VStack(alignment: .leading) {
+                            
+                            Text(med.name)
+                                .font(.headline)
+                                .strikethrough(med.taken)
+                            
+                            Text(med.dosage)
+                                .font(.subheadline)
+                                .foregroundColor(.gray)
+                            
+                            Text(med.time.formatted(date: .omitted,
+                                                    time: .shortened))
+                            .font(.caption)
+                            .foregroundColor(.gray)
+                        }
+                    }
+                }
+                .onDelete(perform: delete)
+            }
+            .navigationTitle("Medicines")
+            .toolbar {
+                
+                ToolbarItem(placement: .topBarTrailing) {
+                    
+                    Button {
+                        showAdd = true
+                    } label: {
+                        Image(systemName: "plus")
+                    }
+                }
+            }
+            .sheet(isPresented: $showAdd) {
+                addSheet
             }
         }
-        .navigationTitle("Medicine")
     }
-}
-
-extension MedicineView {
     
-    var addCard: some View {
+    // MARK: - Add Sheet
+    
+    var addSheet: some View {
         
-        GlassCard {
+        NavigationStack {
             
-            VStack(spacing: 14) {
+            Form {
                 
                 TextField("Medicine name", text: $name)
-                    .textFieldStyle(.roundedBorder)
                 
-                DatePicker(
-                    "Time",
-                    selection: $time,
-                    displayedComponents: .hourAndMinute
-                )
+                TextField("Dosage", text: $dosage)
                 
-                Button("Add Reminder") {
+                DatePicker("Time",
+                           selection: $time,
+                           displayedComponents: .hourAndMinute)
+            }
+            .navigationTitle("Add Medicine")
+            .toolbar {
+                
+                ToolbarItem(placement: .cancellationAction) {
                     
-                    let med = Medicine(
-                        name: name,
-                        time: time
-                    )
-                    
-                    context.insert(med)
-                    
-                    NotificationManager.shared
-                        .scheduleMedicineReminder(
-                            name: name,
-                            time: time
-                        )
-                    
-                    name = ""
+                    Button("Cancel") {
+                        showAdd = false
+                    }
                 }
-                .buttonStyle(.borderedProminent)
+                
+                ToolbarItem(placement: .confirmationAction) {
+                    
+                    Button("Save") {
+                        addMedicine()
+                    }
+                    .disabled(name.isEmpty || dosage.isEmpty)
+                }
             }
         }
     }
     
-    var list: some View {
+    // MARK: - Add
+    
+    func addMedicine() {
         
-        ForEach(meds) { med in
-            
-            GlassCard {
-                
-                HStack {
-                    
-                    VStack(alignment: .leading) {
-                        
-                        Text(med.name)
-                            .font(.headline)
-                        
-                        Text(med.time, style: .time)
-                            .foregroundStyle(.secondary)
-                    }
-                    
-                    Spacer()
-                    
-                    Image(systemName:
-                            med.taken
-                          ? "checkmark.circle.fill"
-                          : "circle"
-                    )
-                    .font(.title2)
-                    .onTapGesture {
-                        med.taken.toggle()
-                    }
-                }
-            }
+        let med = Medicine(
+            name: name,
+            dosage: dosage,
+            time: time,
+            taken: false
+        )
+        
+        context.insert(med)
+        try? context.save()
+        
+        name = ""
+        dosage = ""
+        time = Date()
+        
+        showAdd = false
+    }
+    
+    // MARK: - Delete
+    
+    func delete(at offsets: IndexSet) {
+        
+        for index in offsets {
+            context.delete(medicines[index])
         }
+        
+        try? context.save()
     }
 }
 

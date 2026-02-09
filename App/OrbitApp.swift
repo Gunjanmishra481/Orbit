@@ -4,64 +4,83 @@ import SwiftData
 @main
 struct OrbitApp: App {
     
+    // Create ONE shared container
+    let container: ModelContainer
+    
+    init() {
+        do {
+            container = try ModelContainer(
+                for:
+                    Medicine.self,
+                Task.self,
+                ShoppingItem.self,
+                ChatMessage.self,
+                FavoriteContact.self
+            )
+        } catch {
+            fatalError("Failed to create container: \(error)")
+        }
+    }
+    
     var body: some Scene {
         
         WindowGroup {
             
             OrbitRootView()
+                .environment(\.modelContext, container.mainContext)
                 .onAppear {
-                    setupDefaultContacts()
+                    seedContactsIfNeeded()
                 }
         }
-        .modelContainer(for: [
-            Medicine.self,
-            Task.self,
-            ShoppingItem.self,
-            ChatMessage.self,
-            FavoriteContact.self
-        ])
+        .modelContainer(container)
     }
     
-    // Default demo contacts
-    func setupDefaultContacts() {
+    // Seed demo contacts ONCE using SAME container
+    func seedContactsIfNeeded() {
+        
+        let context = container.mainContext
         
         do {
-            
-            let container = try ModelContainer(
-                for: FavoriteContact.self
-            )
-            
-            let context = container.mainContext
-            
             let existing = try context.fetch(
                 FetchDescriptor<FavoriteContact>()
             )
             
             if !existing.isEmpty { return }
             
-            context.insert(
+            let contacts = [
+                
                 FavoriteContact(
                     name: "Mom",
                     phone: "9876543210"
-                )
-            )
-            
-            context.insert(
+                ),
+                
                 FavoriteContact(
                     name: "Dad",
                     phone: "9123456780"
-                )
-            )
-            
-            context.insert(
+                ),
+                
                 FavoriteContact(
                     name: "Doctor",
                     phone: "9000011111"
+                ),
+                
+                FavoriteContact(
+                    name: "Best Friend",
+                    phone: "9999988888"
                 )
-            )
+            ]
+            
+            contacts.forEach {
+                context.insert($0)
+            }
+            
+            try context.save()
+            
+            print("✅ Contacts seeded")
             
         } catch {
-            print("Contact setup failed")
+            
+            print("❌ Seeding failed:", error)
         }
     }
 }

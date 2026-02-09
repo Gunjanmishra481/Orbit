@@ -40,7 +40,7 @@ struct OrbitRootView: View {
             
             // Progress (Replaces More)
             NavigationStack {
-                ProgressView()
+                ProgressScreen()
             }
             .tabItem {
                 Label("Progress", systemImage: "chart.bar.fill")

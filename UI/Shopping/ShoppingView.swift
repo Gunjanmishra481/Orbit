@@ -6,75 +6,110 @@ struct ShoppingView: View {
     @Environment(\.modelContext)
     private var context
     
-    @Query
+    @Query(sort: \ShoppingItem.name)
     private var items: [ShoppingItem]
     
-    @State private var text = ""
+    @State private var showAdd = false
+    @State private var newItem = ""
     
     var body: some View {
         
-        ZStack {
+        NavigationStack {
             
-            OrbitTheme.background
-                .ignoresSafeArea()
-            
-            VStack(spacing: 20) {
+            List {
                 
-                // Add Item Card
-                GlassCard {
+                ForEach(items) { item in
                     
                     HStack {
                         
-                        TextField("Add item", text: $text)
-                        
-                        Button("Add") {
-                            
-                            guard !text.isEmpty else { return }
-                            
-                            let item = ShoppingItem(name: text)
-                            
-                            context.insert(item)
-                            
-                            text = ""
+                        Image(systemName: item.completed
+                              ? "checkmark.circle.fill"
+                              : "circle")
+                        .foregroundColor(.blue)
+                        .onTapGesture {
+                            item.completed.toggle()
                         }
-                        .buttonStyle(.borderedProminent)
+                        
+                        Text(item.name)
+                            .strikethrough(item.completed)
+                            .foregroundColor(item.completed ? .gray : .white)
                     }
                 }
+                .onDelete(perform: deleteItem)
+            }
+            .listStyle(.insetGrouped)
+            .background(Color.black)
+            
+            .navigationTitle("Shopping")
+            
+            .toolbar {
                 
-                // Items List
-                ScrollView {
-                    
-                    VStack(spacing: 14) {
-                        
-                        ForEach(items) { item in
-                            
-                            GlassCard {
-                                
-                                HStack {
-                                    
-                                    Text(item.name)
-                                        .font(.headline)
-                                    
-                                    Spacer()
-                                    
-                                    Image(systemName:
-                                            item.bought
-                                          ? "checkmark.circle.fill"
-                                          : "circle"
-                                    )
-                                    .font(.title2)
-                                    .onTapGesture {
-                                        item.bought.toggle()
-                                    }
-                                }
-                            }
-                        }
+                ToolbarItem(placement: .topBarTrailing) {
+                    Button {
+                        showAdd = true
+                    } label: {
+                        Image(systemName: "plus")
+                            .font(.title2)
                     }
                 }
             }
-            .padding()
+            
+            .sheet(isPresented: $showAdd) {
+                addSheet
+            }
         }
-        .navigationTitle("Shopping")
+    }
+    
+    // MARK: - Add Sheet
+    
+    private var addSheet: some View {
+        
+        NavigationStack {
+            
+            VStack(spacing: 24) {
+                
+                Text("Add Item")
+                    .font(.title2.bold())
+                
+                TextField("Milk, Rice, Medicine…", text: $newItem)
+                    .textFieldStyle(.roundedBorder)
+                    .padding()
+                
+                Button("Save") {
+                    
+                    let item = ShoppingItem(name: newItem)
+                    context.insert(item)
+                    
+                    newItem = ""
+                    showAdd = false
+                }
+                .buttonStyle(.borderedProminent)
+                .disabled(newItem.isEmpty)
+                
+                Spacer()
+            }
+            .padding()
+            
+            .navigationTitle("New Item")
+            
+            .toolbar {
+                
+                ToolbarItem(placement: .topBarLeading) {
+                    Button("Cancel") {
+                        showAdd = false
+                    }
+                }
+            }
+        }
+    }
+    
+    // MARK: - Delete
+    
+    private func deleteItem(at offsets: IndexSet) {
+        
+        for index in offsets {
+            context.delete(items[index])
+        }
     }
 }
 

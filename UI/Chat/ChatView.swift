@@ -1,15 +1,12 @@
 import SwiftUI
 import SwiftData
-import UIKit
 
 struct ChatView: View {
     
     @Environment(\.modelContext)
     private var context
     
-    @StateObject
-    private var viewModel = ChatViewModel()
-    
+    @State private var messages: [ChatMessage] = []
     @State private var input = ""
     
     var body: some View {
@@ -20,19 +17,24 @@ struct ChatView: View {
                 
                 ScrollView {
                     
-                    VStack(spacing: 12) {
+                    VStack(spacing: 14) {
                         
-                        ForEach(viewModel.messages) { msg in
-                            ChatBubble(message: msg)
+                        ForEach(messages) { msg in
+                            
+                            ChatBubble(message: msg) { option in
+                                handleOption(option)
+                            }
+                            .id(msg.id)
                         }
                     }
                     .padding()
                 }
-                .onChange(of: viewModel.messages.count) { _ in
-                    
-                    if let last = viewModel.messages.last {
+                
+                // New iOS 17 safe onChange
+                .onChange(of: messages) {
+                    if let last = messages.last {
                         withAnimation {
-                            proxy.scrollTo(last.id)
+                            proxy.scrollTo(last.id, anchor: .bottom)
                         }
                     }
                 }
@@ -44,23 +46,23 @@ struct ChatView: View {
         }
         .navigationTitle("Assistant")
         .navigationBarTitleDisplayMode(.inline)
+        
         .onAppear {
-            
-            // Inject real context
-            viewModel.setContext(context)
+            loadMessages()
+            greetingIfNeeded()
         }
     }
     
     // MARK: - Input Bar
     
-    var inputBar: some View {
+    private var inputBar: some View {
         
         HStack {
             
-            TextField("Type a message...", text: $input)
+            TextField("Write here…", text: $input)
             
             Button {
-                sendMessage()
+                send()
             } label: {
                 Image(systemName: "paperplane.fill")
                     .foregroundColor(.blue)
@@ -70,144 +72,235 @@ struct ChatView: View {
         .background(.ultraThinMaterial)
     }
     
-    // MARK: - Send Message
+    // MARK: - Load Messages
     
-    func sendMessage() {
+    private func loadMessages() {
         
-        let trimmed = input
-            .trimmingCharacters(in: .whitespacesAndNewlines)
-        
-        guard !trimmed.isEmpty else { return }
-        
-        // User message
-        let userMsg = ChatMessage(
-            text: trimmed,
-            isUser: true
+        let descriptor = FetchDescriptor<ChatMessage>(
+            sortBy: [SortDescriptor(\.timestamp)]
         )
         
-        viewModel.addMessage(userMsg)
+        if let result = try? context.fetch(descriptor) {
+            messages = result
+        }
+    }
+    
+    // MARK: - Greeting
+    
+    private func greetingIfNeeded() {
         
-        // Get context
-        let tasks = viewModel.fetchTasks()
+        guard messages.isEmpty else { return }
         
-        let chatContext = ChatContext(
-            hasTasks: !tasks.isEmpty
-        )
+        addBot("Hi 👋 I’m Orbit. How can I support you today?")
+    }
+    
+    // MARK: - Send
+    
+    private func send() {
         
-        let intent = IntentDetector.detect(from: trimmed)
+        let text = input.trimmingCharacters(in: .whitespacesAndNewlines)
         
-        let response = ResponseGenerator.reply(
-            for: intent,
-            context: chatContext
-        )
+        guard !text.isEmpty else { return }
         
-        handleResponse(response)
+        addUser(text)
+        process(text)
         
         input = ""
     }
     
-    // MARK: - Handle Response
+    // MARK: - Message Helpers
     
-    func handleResponse(_ response: ChatResponse) {
+    private func addUser(_ text: String) {
         
-        switch response {
+        let msg = ChatMessage(text: text, isUser: true)
+        save(msg)
+    }
+    
+    private func addBot(_ text: String, options: [String]? = nil) {
+        
+        let msg = ChatMessage(
+            text: text,
+            isUser: false,
+            options: options
+        )
+        
+        save(msg)
+    }
+    
+    private func save(_ msg: ChatMessage) {
+        
+        context.insert(msg)
+        try? context.save()
+        
+        messages.append(msg)
+    }
+    
+    // MARK: - AI Brain
+    
+    private func process(_ text: String) {
+        
+        let lower = text.lowercased()
+        
+        if lower.contains("help") {
             
-        case .simple(let text):
-            
-            viewModel.addMessage(
-                ChatMessage(text: text, isUser: false)
+            addBot(
+                "I can help you with daily tasks.",
+                options: [
+                    "📞 Call someone",
+                    "📅 Check my schedule",
+                    "💊 My medicines",
+                    "🌤 Plan my day"
+                ]
             )
+        }
+        
+        else if lower.contains("sleep") {
             
+            addBot(
+                "Would you like a bedtime reminder?",
+                options: [
+                    "Yes, please",
+                    "Wake me at usual time",
+                    "No thanks"
+                ]
+            )
+        }
+        
+        else if lower.contains("shop") {
             
-        case .showContacts:
+            addBot(
+                "Where would you like to shop?",
+                options: [
+                    "Kirana Store",
+                    "Apollo Pharmacy",
+                    "Local Bazaar",
+                    "General Store"
+                ]
+            )
+        }
+        
+        else {
+            
+            addBot("Alright 🙂 Tell me more.")
+        }
+    }
+    
+    // MARK: - Option Handler
+    
+    private func handleOption(_ option: String) {
+        
+        addUser(option)
+        
+        switch option {
+            
+        case "📞 Call someone":
             showContacts()
             
-            
-        case .showSchedule:
+        case "📅 Check my schedule":
             showSchedule()
             
+        case "💊 My medicines":
+            showMedicines()
             
-        case .suggestPlans:
-            showSuggestions()
+        case "🌤 Plan my day":
+            suggestPlans()
+            
+        case "Yes, please":
+            addBot("Okay 😊 I’ll remind you tonight.")
+            
+        case "Wake me at usual time":
+            addBot("Done 👍 I’ll wake you up as usual.")
+            
+        case "No thanks":
+            addBot("No problem. I’m here if you need me.")
+            
+        default:
+            addBot("Got it 👍")
         }
     }
     
-    // MARK: - Contacts
+    // MARK: - Features
     
-    func showContacts() {
+    private func showContacts() {
         
-        let contacts = viewModel.fetchContacts()
-        
-        viewModel.addMessage(
-            ChatMessage(
-                text: "Who would you like to call?",
-                isUser: false
-            )
+        let contacts = try? context.fetch(
+            FetchDescriptor<FavoriteContact>()
         )
         
-        for contact in contacts {
+        guard let contacts, !contacts.isEmpty else {
+            addBot("You don’t have any saved contacts yet.")
+            return
+        }
+        
+        addBot("Who would you like to call?")
+        
+        for c in contacts {
             
-            viewModel.addMessage(
-                ChatMessage(
-                    text: "📞 \(contact.name): \(contact.phone)",
-                    isUser: false
-                )
+            addBot(
+                "\(c.name) — \(c.phone)",
+                options: ["Call \(c.name)"]
             )
         }
     }
     
-    // MARK: - Schedule
-    
-    func showSchedule() {
+    private func showSchedule() {
         
-        let tasks = viewModel.fetchTasks()
-        
-        viewModel.addMessage(
-            ChatMessage(
-                text: "Here’s your upcoming schedule:",
-                isUser: false
-            )
+        let tasks = try? context.fetch(
+            FetchDescriptor<Task>()
         )
         
-        for task in tasks.prefix(3) {
+        guard let tasks, !tasks.isEmpty else {
+            addBot("You’re free today 🎉")
+            return
+        }
+        
+        addBot("Here’s what’s coming up:")
+        
+        for t in tasks.prefix(3) {
             
-            viewModel.addMessage(
-                ChatMessage(
-                    text: "📅 \(task.title) - \(task.date.formatted())",
-                    isUser: false
-                )
+            let time = t.dueDate.formatted(
+                .dateTime.hour().minute()
             )
+            
+            addBot("• \(t.title) at \(time)")
         }
     }
     
-    // MARK: - Suggestions
+    private func showMedicines() {
+        
+        let meds = try? context.fetch(
+            FetchDescriptor<Medicine>()
+        )
+        
+        guard let meds, !meds.isEmpty else {
+            addBot("You haven’t added any medicines yet.")
+            return
+        }
+        
+        addBot("Here’s your medicine list:")
+        
+        for m in meds {
+            
+            addBot("💊 \(m.name) — \(m.dosage)")
+        }
+        
+        addBot("I’ll remind you on time 😊")
+    }
     
-    func showSuggestions() {
+    private func suggestPlans() {
         
         let ideas = [
-            "🚶 Evening walk in the park",
-            "☕ Visit a friend",
-            "📖 Read a book",
-            "🛕 Visit temple",
-            "🛒 Go shopping",
-            "🎵 Listen to music"
+            "Take a calm evening walk",
+            "Visit a friend for tea",
+            "Read something relaxing",
+            "Spend time with family",
+            "Listen to your favorite music"
         ]
         
-        viewModel.addMessage(
-            ChatMessage(
-                text: "Here are some ideas for you:",
-                isUser: false
-            )
-        )
+        addBot("Here are some ideas:")
         
         for idea in ideas {
-            
-            viewModel.addMessage(
-                ChatMessage(
-                    text: idea,
-                    isUser: false
-                )
-            )
+            addBot("• \(idea)")
         }
     }
 }
