@@ -2,6 +2,8 @@ import SwiftUI
 
 struct OrbitRootView: View {
 
+    @AppStorage("colorblindMode") private var colorblindMode = false
+
     var body: some View {
 
         TabView {
@@ -18,6 +20,7 @@ struct OrbitRootView: View {
                     Label("Lists", systemImage: "checklist")
                 }
         }
-        .tint(.blue)
+        .tint(colorblindMode ? Color.primary : Color.blue)
+        .environment(\.colorblindMode, colorblindMode)
     }
 }

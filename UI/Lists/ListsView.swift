@@ -15,6 +15,7 @@ struct ListsView: View {
     @Query(sort: \ShoppingItem.name)
     private var shopping: [ShoppingItem]
 
+    @AppStorage("colorblindMode") private var colorblindMode = false
     @State private var showAddMedicine = false
     @State private var showAddTask = false
     @State private var showAddShopping = false
@@ -32,8 +33,15 @@ struct ListsView: View {
                                 med.taken.toggle()
                                 try? context.save()
                             } label: {
-                                Image(systemName: med.taken ? "checkmark.circle.fill" : "circle")
-                                    .foregroundColor(.blue)
+                                HStack(spacing: 6) {
+                                    Image(systemName: med.taken ? "checkmark.circle.fill" : "circle")
+                                        .foregroundStyle(colorblindMode ? Color.primary : Color.blue)
+                                    if colorblindMode && med.taken {
+                                        Text("Taken")
+                                            .font(.caption2)
+                                            .foregroundStyle(.secondary)
+                                    }
+                                }
                             }
                             VStack(alignment: .leading, spacing: 2) {
                                 Text(med.name)
@@ -55,8 +63,15 @@ struct ListsView: View {
                                 task.completed.toggle()
                                 try? context.save()
                             } label: {
-                                Image(systemName: task.completed ? "checkmark.circle.fill" : "circle")
-                                    .foregroundColor(.blue)
+                                HStack(spacing: 6) {
+                                    Image(systemName: task.completed ? "checkmark.circle.fill" : "circle")
+                                        .foregroundStyle(colorblindMode ? Color.primary : Color.blue)
+                                    if colorblindMode && task.completed {
+                                        Text("Completed")
+                                            .font(.caption2)
+                                            .foregroundStyle(.secondary)
+                                    }
+                                }
                             }
                             VStack(alignment: .leading, spacing: 2) {
                                 Text(task.title)
@@ -78,8 +93,15 @@ struct ListsView: View {
                                 item.completed.toggle()
                                 try? context.save()
                             } label: {
-                                Image(systemName: item.completed ? "checkmark.circle.fill" : "circle")
-                                    .foregroundColor(.blue)
+                                HStack(spacing: 6) {
+                                    Image(systemName: item.completed ? "checkmark.circle.fill" : "circle")
+                                        .foregroundStyle(colorblindMode ? Color.primary : Color.blue)
+                                    if colorblindMode && item.completed {
+                                        Text("Completed")
+                                            .font(.caption2)
+                                            .foregroundStyle(.secondary)
+                                    }
+                                }
                             }
                             Text(item.name)
                                 .strikethrough(item.completed)
@@ -115,6 +137,15 @@ struct ListsView: View {
                         }
                     } label: {
                         Image(systemName: "plus")
+                    }
+                }
+
+                ToolbarItem(placement: .topBarTrailing) {
+                    Menu {
+
+                        Toggle("Colorblind Mode", isOn: $colorblindMode)
+                    } label: {
+                        Image(systemName: "ellipsis.circle")
                     }
                 }
             }

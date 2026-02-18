@@ -3,6 +3,7 @@ import SwiftData
 
 struct OrbitHomeView: View {
 
+    @Environment(\.colorblindMode) private var colorblindMode
     @State private var showAddMedicine = false
     @State private var showAddTask = false
     @State private var showAddShopping = false
@@ -247,6 +248,8 @@ extension OrbitHomeView {
                 value: Double(totalCompleted),
                 total: Double(max(totalItems, 1))
             )
+            .tint(colorblindMode ? Color.primary : Color.blue)
+            .scaleEffect(y: colorblindMode ? 1.2 : 1.0, anchor: .center)
             Text("\(totalCompleted) of \(totalItems) completed")
                 .font(.caption)
                 .foregroundStyle(.secondary)
@@ -273,7 +276,8 @@ extension OrbitHomeView {
             } else {
 
                 ProgressView(value: Double(done), total: Double(max(total, 1)))
-                    .scaleEffect(y: 0.6, anchor: .center)
+                    .tint(colorblindMode ? Color.primary : Color.blue)
+                    .scaleEffect(y: colorblindMode ? 0.75 : 0.6, anchor: .center)
 
                 Text("\(done)/\(total)")
                     .font(.caption2)
