@@ -12,7 +12,7 @@ struct ChatBubble: View {
             Text(message.text)
                 .padding(14)
                 .background(bubbleColor)
-                .foregroundColor(.white)
+                .foregroundStyle(textColor)
                 .clipShape(RoundedRectangle(cornerRadius: 18))
             
             // Options
@@ -49,7 +49,11 @@ struct ChatBubble: View {
     }
     
     private var bubbleColor: Color {
-        message.isUser ? .blue : .purple
+        message.isUser ? .blue : Color(.systemGray5)
+    }
+
+    private var textColor: Color {
+        message.isUser ? .white : .primary
     }
 }
 

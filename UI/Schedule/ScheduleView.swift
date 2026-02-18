@@ -48,7 +48,7 @@ struct ScheduleView: View {
             .listStyle(.insetGrouped)
             .background(Color.black)
             
-            .navigationTitle("Schedule")
+            .navigationTitle("Tasks")
             
             .toolbar {
                 

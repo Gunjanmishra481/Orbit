@@ -10,7 +10,6 @@ struct ShoppingView: View {
     private var items: [ShoppingItem]
     
     @State private var showAdd = false
-    @State private var newItem = ""
     
     var body: some View {
         
@@ -55,54 +54,11 @@ struct ShoppingView: View {
             }
             
             .sheet(isPresented: $showAdd) {
-                addSheet
+                AddShoppingItemSheet(isPresented: $showAdd)
             }
         }
     }
-    
-    // MARK: - Add Sheet
-    
-    private var addSheet: some View {
-        
-        NavigationStack {
-            
-            VStack(spacing: 24) {
-                
-                Text("Add Item")
-                    .font(.title2.bold())
-                
-                TextField("Milk, Rice, Medicine…", text: $newItem)
-                    .textFieldStyle(.roundedBorder)
-                    .padding()
-                
-                Button("Save") {
-                    
-                    let item = ShoppingItem(name: newItem)
-                    context.insert(item)
-                    
-                    newItem = ""
-                    showAdd = false
-                }
-                .buttonStyle(.borderedProminent)
-                .disabled(newItem.isEmpty)
-                
-                Spacer()
-            }
-            .padding()
-            
-            .navigationTitle("New Item")
-            
-            .toolbar {
-                
-                ToolbarItem(placement: .topBarLeading) {
-                    Button("Cancel") {
-                        showAdd = false
-                    }
-                }
-            }
-        }
-    }
-    
+
     // MARK: - Delete
     
     private func deleteItem(at offsets: IndexSet) {
